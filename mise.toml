@@ -6,10 +6,13 @@
 #   icon       trash.icon (Icon Composer, SVG layers) → Resources/: Assets.car, trash.icns, icon.png (swift-utils' mark)
 #   install    trash.app → ~/Applications, `trash` → ~/.local/bin, signed with YOUR certificate (SIGN_ID)
 #   notes      draft notes/$VERSION.md from the commits (you then rewrite it)
-#   release    `ship release` (one approval: the notarized dmg of these commits), then `ship publish`: tag → GitHub Release → publish → cask ($TAP)
-#   ship-check what would stop a release right now
-#   publish    dmg → R2 behind trash.untitled.garden/releases (the counted url) + notes → garden ($GARDEN)
+#   bundle     trash.app, unsigned, in dist: what a release signs
+#   publish    the publishing's own step: $DMG → R2 behind trash.untitled.garden/releases (the counted url) + notes → garden ($GARDEN)
 #   clean      remove the build directory and dist
+# A release is [_.ship.trash], read by swift-utils' ship (`ship release trash`
+# then `ship publish trash`; on the household's Macs, hq's `hq ship`): the
+# bundle signed after one yes, notarized, the dmg, then the tag, the GitHub
+# release, `mise run publish` and the cask.
 
 [env]
 # THE VERSION is the file VERSION, single source of truth: it stamps
@@ -75,16 +78,13 @@ app = "dist/trash.app"
 id = "garden.untitled.trash"
 version = "VERSION"
 sign = []
-on = ["household"]
 check = ["Contents/MacOS/trash", "--version"]
 
 [_.ship.trash.links]
 "bin/trash" = "Contents/MacOS/trash"
 
 # How it reaches people: notarized, the dmg behind the counted url, the notes
-# first, the GitHub release, the garden's half (publish) and the cask. Until
-# the table's publishing tags and makes the GitHub release, `mise release`
-# (the pinned ship, release.json) is the release.
+# first, the GitHub release, the garden's half (publish) and the cask.
 [_.ship.trash.publish]
 dmg = true
 notes = "notes/{version}.md"
@@ -106,43 +106,17 @@ git log "$(git describe --tags --abbrev=0)..HEAD" --format='- %s' > "notes/$VERS
 echo "drafted notes/$VERSION.md"
 '''
 
-# swift-utils' `ship`, one release for every app. A task tool, not [tools]: CI
-# never releases, so it never builds it.
-[tasks.release]
-description = "ship release (one approval: the notarized dmg of these commits), then ship publish: tag, GitHub Release, publish, cask"
-depends = ["check", "ship-check"]
-tools = { "spm:adriangalilea/swift-utils" = { version = "0.100.0", filter_bins = "grant,ship,mark,since" } }
-run = '''
-ship release
-ship publish --name trash --app "$DIST/trash.app" --github --after "mise run publish" --cask
-'''
-
-# Inside `ship release` only (scripts/release): its keychain and key are in
-# the environment, and ship build refuses anywhere else.
-[tasks."release:build"]
-description = "ship build, inside ship release: signed, notarized dmg in $DIST"
-tools = { "spm:adriangalilea/swift-utils" = { version = "0.100.0", filter_bins = "grant,ship,mark,since" } }
-run = '''
-ship build --team G387QW47LV --name trash --app "$DIST/trash.app" \
-  --assemble "mise run build && scripts/assemble.sh $DIST/trash.app"
-'''
-
-[tasks.ship-check]
-description = "ship check: what would stop a release right now"
-tools = { "spm:adriangalilea/swift-utils" = { version = "0.100.0", filter_bins = "grant,ship,mark,since" } }
-run = 'ship check --name trash --app "$DIST/trash.app" --github --cask'
-
-# The garden half of a release, ship's --after: the dmg behind the counted
-# download URL, the notes on the surface. It runs BEFORE the cask bump: the
-# cask's URL is this one. GARDEN names the untitled garden checkout; unset (a
-# fork), it is skipped and downloads go uncounted.
+# The garden half of a release, the publish table's `after`: the dmg the
+# signing made (DMG, with VERSION, in the environment the publishing gives
+# it) behind the counted download URL, the notes on the surface. It runs
+# BEFORE the cask bump: the cask's URL is this one. GARDEN names the untitled
+# garden checkout; unset (a fork), it is skipped and downloads go uncounted.
 [tasks.publish]
-description = "dmg → R2 behind trash.untitled.garden/releases (the counted url) + notes → garden"
+description = "$DMG → R2 behind trash.untitled.garden/releases (the counted url) + notes → garden"
 run = '''
-dmg="$DIST/trash-$VERSION.dmg"
-test -f "$dmg" || { echo "no $dmg: run 'mise release'"; exit 1; }
+test -f "${DMG:?DMG names the signed dmg: the publishing runs this step}" || { echo "no $DMG"; exit 1; }
 if [ -z "$GARDEN" ]; then echo "GARDEN is not set, skipping publish (downloads uncounted)"; exit 0; fi
 test -d "$GARDEN/tools/release" || { echo "GARDEN=$GARDEN is not the garden checkout"; exit 1; }
-url=$(pnpm --dir "$GARDEN/tools/release" exec tsx dmg.ts trash "$PWD/$dmg") && echo "published $url"
+url=$(pnpm --dir "$GARDEN/tools/release" exec tsx dmg.ts trash "$DMG") && echo "published $url"
 cd "$GARDEN" && pnpm --silent garden notes trash
 '''
