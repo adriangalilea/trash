@@ -81,6 +81,19 @@ check = ["Contents/MacOS/trash", "--version"]
 [_.ship.trash.links]
 "bin/trash" = "Contents/MacOS/trash"
 
+# How it reaches people: notarized, the dmg behind the counted url, the notes
+# first, the GitHub release, the garden's half (publish) and the cask. Until
+# the table's publishing tags and makes the GitHub release, `mise release`
+# (the pinned ship, release.json) is the release.
+[_.ship.trash.publish]
+dmg = true
+notes = "notes/{version}.md"
+downloads = "https://trash.untitled.garden/releases/"
+homepage = "https://trash.untitled.garden/"
+cask = "adriangalilea/tap"
+github = true
+after = "mise run publish"
+
 [tasks.clean]
 description = "Remove the build directory and dist"
 run = "rm -rf .build dist"
