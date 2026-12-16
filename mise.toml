@@ -1,7 +1,7 @@
 # trash: the macOS Trash from the command line. The verbs (`mise <task>` from
 # the repo root; install collides with a mise builtin, so `mise run install`):
 #   build      the command (release)
-#   check      format + compile, debug: the gate
+#   check      debug build
 #   format     swift-format in place (the Xcode toolchain's)
 #   icon       trash.icon (Icon Composer, SVG layers) → Resources/: Assets.car, trash.icns, icon.png (swift-utils' mark)
 #   install    trash.app → ~/Applications, `trash` → ~/.local/bin, signed with YOUR certificate (SIGN_ID)
@@ -26,8 +26,8 @@ description = "Build the trash command (release)"
 run = "swift build -c release"
 
 [tasks.check]
-description = "format + compile everything, debug"
-run = ["mise run format", "swift build"]
+description = "Build in debug mode"
+run = "swift build"
 
 [tasks.format]
 description = "swift-format in place"
