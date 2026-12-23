@@ -39,7 +39,6 @@ run = "xcrun swift-format --recursive Sources/ Examples/ Package.swift --in-plac
 # committed. `mark preview trash.icon` is the review. Skipped while unchanged.
 [tasks.icon]
 description = "Compile trash.icon: Resources/Assets.car + trash.icns + icon.png (swift-utils' mark)"
-tools = { "spm:adriangalilea/swift-utils" = { version = "0.100.0", filter_bins = "grant,ship,mark,since" } }
 sources = ["trash.icon/icon.json", "trash.icon/Assets/*.svg"]
 outputs = ["Resources/Assets.car", "Resources/trash.icns", "Resources/icon.png"]
 run = "mark build trash.icon --out Resources --png Resources/icon.png"
@@ -77,7 +76,6 @@ task = "bundle"
 app = "dist/trash.app"
 id = "garden.untitled.trash"
 version = "VERSION"
-sign = []
 check = ["Contents/MacOS/trash", "--version"]
 
 [_.ship.trash.links]
