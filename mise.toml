@@ -23,11 +23,19 @@ DIST = "dist"
 
 [tasks.build]
 description = "Build the trash command (release)"
-run = "swift build -c release"
+tags = ["build-steps"]
+run = '''
+if command -v swiftdev >/dev/null; then
+  swiftdev package --release -- --product trash
+else
+  swift build -c release --product trash
+fi
+'''
 
 [tasks.check]
 description = "Build in debug mode"
-run = "swift build"
+tags = ["build-steps"]
+run = 'if command -v swiftdev >/dev/null; then swiftdev package; else swift build; fi'
 
 [tasks.format]
 description = "swift-format in place"
@@ -48,25 +56,47 @@ run = "mark build trash.icon --out Resources --png Resources/icon.png"
 # grant is lost at the next rebuild). Without one, `swift build` gives the
 # plain command, which works wherever the terminal may read the Trash.
 [tasks.install]
-description = "trash.app → ~/Applications (signed with SIGN_ID), trash → ~/.local/bin"
-depends = ["build", "icon"]
+description = "Install trash Dev with HQ, or sign a standalone app with SIGN_ID"
+tags = ["build-steps"]
 run = '''
 set -e
-[ -n "$SIGN_ID" ] || { echo "SIGN_ID is not set: your signing identity (security find-identity -v -p codesigning)"; exit 1; }
+if [ -z "${SIGN_ID:-}" ] && command -v hq >/dev/null; then
+  exec hq ship install --dev trash
+fi
+[ -n "${SIGN_ID:-}" ] || { echo "SIGN_ID is not set: your signing identity (security find-identity -v -p codesigning)"; exit 1; }
 app="$HOME/Applications/trash.app"
-scripts/assemble.sh "$app"
-codesign --force --options runtime --sign "$SIGN_ID" "$app"
-mkdir -p "$HOME/.local/bin"
-ln -sf "$app/Contents/MacOS/trash" "$HOME/.local/bin/trash"
+link="$HOME/.local/bin/trash"
+if [ -e "$link" ] || [ -L "$link" ]; then
+  [ "$(readlink "$link")" = "$app/Contents/MacOS/trash" ] || { echo "Another command owns $link" >&2; exit 1; }
+fi
+BUNDLE_ID=garden.untitled.trash mise run bundle
+mkdir -p "$HOME/Applications" "$HOME/.local/bin"
+work=$(mktemp -d "$HOME/Applications/.trash-install.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+ditto "$DIST/trash.app" "$work/trash.app"
+codesign --force --options runtime --sign "$SIGN_ID" "$work/trash.app"
+codesign --verify --strict -R='identifier "garden.untitled.trash"' "$work/trash.app"
+if [ -e "$app" ] || [ -L "$app" ]; then
+  requirement=$(codesign -d -r- "$work/trash.app" 2>&1 | sed -n 's/^designated => //p')
+  [ ! -L "$app" ] && [ -n "$requirement" ] && codesign --verify --strict -R="$requirement" "$app" || { echo "Refusing to replace $app" >&2; exit 1; }
+  xcrun swift -e 'import Darwin
+    guard renamex_np(CommandLine.arguments[1], CommandLine.arguments[2], UInt32(RENAME_SWAP)) == 0 else {
+      perror("installing trash"); exit(1)
+    }' "$work/trash.app" "$app"
+else
+  mv "$work/trash.app" "$app"
+fi
+[ -L "$link" ] || ln -s "$app/Contents/MacOS/trash" "$link"
 echo "installed $app (+ trash on PATH); open it once to give it Full Disk Access"
 '''
 
 # trash.app as it leaves the build, unsigned: what a signing signs. BUNDLE_ID
 # in the environment builds it as someone else.
 [tasks.bundle]
+tags = ["build-steps"]
 description = "trash.app, unsigned, in $DIST"
 depends = ["build", "icon"]
-run = "scripts/assemble.sh $DIST/trash.app"
+run = 'scripts/assemble.sh "$DIST/trash.app"'
 
 # What a signed install on one's own Macs takes: this bundle, with the
 # command linked onto PATH. Installed that way it is never quarantined, so no

@@ -119,14 +119,16 @@ Access never involves it.
 ## From source
 
 ```sh
-swift build -c release   # .build/release/trash: the plain command
+swift build -c release --product trash   # .build/release/trash
 ```
 
 The plain command works wherever your terminal may read the Trash. The app
 needs a stable signature, because macOS ties its grant to it (an unsigned
 build's grant is lost at the next rebuild): with a certificate of your own,
 `SIGN_ID=<identity> mise run install` builds `trash.app` into
-`~/Applications` and links `trash` into `~/.local/bin`.
+`~/Applications` and links `trash` into `~/.local/bin`. With HQ installed,
+`mise run install` without `SIGN_ID` installs the separately identified
+development app and points the command at it.
 
 ## Semantics worth knowing
 
