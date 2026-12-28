@@ -18,7 +18,10 @@ esac
 rm -rf "$dest"
 mkdir -p "$dest/Contents/MacOS" "$dest/Contents/Resources"
 ditto .build/release/trash "$dest/Contents/MacOS/trash"
-ditto Resources/trash.icns "$dest/Contents/Resources/trash.icns"
+# What the packages it links open at run time. A program that misses one stops
+# the first time it reads it.
+cp -R .build/release/*.bundle "$dest/Contents/Resources/"
+ditto Resources/trash.icns"$dest/Contents/Resources/trash.icns"
 # The glass icon (CFBundleIconName); the icns above is its flat fallback.
 ditto Resources/Assets.car "$dest/Contents/Resources/Assets.car"
 sed -e "s|__VERSION__|$VERSION|g" -e "s|__BUNDLE_ID__|${BUNDLE_ID:-garden.untitled.trash}|g" \
